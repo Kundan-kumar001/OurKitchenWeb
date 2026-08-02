@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kitchen Fund Manager</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="p-4 md:p-8 max-w-7xl mx-auto">
+
+  <!-- Header -->
+  <header class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6 pb-6 border-b border-slate-800">
+    <div>
+      <h1 class="text-2xl md:text-3xl font-bold text-white flex items-center gap-2">🍳 Kitchen Fund Manager</h1>
+      <p class="text-sm text-slate-400">Equal 4-way split kitchen expense tracker</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <select id="currencySelect" onchange="changeCurrency(this.value)" class="bg-slate-800 border border-slate-700 text-slate-200 rounded-lg px-3 py-1.5 text-sm font-semibold focus:outline-none focus:border-indigo-500">
+        <option value="$">$ (USD)</option>
+        <option value="€">€ (EUR)</option>
+        <option value="£">£ (GBP)</option>
+        <option value="₹">₹ (INR)</option>
+      </select>
+      <button onclick="openRenameModal()" class="bg-slate-800 border border-slate-700 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-lg text-sm font-medium transition">✏️ Rename Members</button>
+      <button onclick="openSettlementModal()" class="bg-indigo-950/80 border border-indigo-700 text-indigo-300 hover:bg-indigo-900 px-3 py-1.5 rounded-lg text-sm font-semibold transition">⚡ Settlement Plan</button>
+      <button onclick="exportBackup()" class="bg-emerald-950/60 border border-emerald-800 text-emerald-300 hover:bg-emerald-900 px-3 py-1.5 rounded-lg text-sm font-semibold transition">⬇ Backup</button>
+      <button onclick="document.getElementById('restoreFileInput').click()" class="bg-amber-950/60 border border-amber-800 text-amber-300 hover:bg-amber-900 px-3 py-1.5 rounded-lg text-sm font-semibold transition">⬆ Restore</button>
+      <input type="file" id="restoreFileInput" accept="application/json" class="hidden" onchange="handleRestoreFile(event)">
+      <button onclick="clearAllData()" class="bg-slate-800 text-slate-400 hover:bg-rose-950 hover:text-rose-300 border border-slate-700 px-3 py-1.5 rounded-lg text-sm font-medium transition">⚠ Clear All Data</button>
+    </div>
+  </header>
+
+  <div class="mb-6 p-3 bg-slate-800/60 border border-slate-700/60 rounded-lg text-xs text-slate-400 flex items-center gap-2">
+    <span>🔒</span>
+    <span>Your data lives in this browser's storage and is never deleted automatically — only "Clear All Data" removes it, and that requires typed confirmation. Click <b class="text-emerald-400">⬇ Backup</b> now and then to save a copy of everything to a file, just in case.</span>
+  </div>
+
+  <!-- Key Metrics Row -->
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+    <div class="bg-slate-800/90 p-4 rounded-xl border border-slate-700/80 shadow-md">
+      <div class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Current Total Fund</div>
+      <div id="statTotalFund" class="text-2xl font-extrabold text-white mt-1">$0.00</div>
+    </div>
+    <div class="bg-slate-800/90 p-4 rounded-xl border border-slate-700/80 shadow-md">
+      <div class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total Contributions</div>
+      <div id="statTotalContrib" class="text-2xl font-bold text-emerald-400 mt-1">$0.00</div>
+    </div>
+    <div class="bg-slate-800/90 p-4 rounded-xl border border-slate-700/80 shadow-md">
+      <div class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total Spending</div>
+      <div id="statTotalSpent" class="text-2xl font-bold text-rose-400 mt-1">$0.00</div>
+    </div>
+    <div class="bg-slate-800/90 p-4 rounded-xl border border-slate-700/80 shadow-md">
+      <div class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Expenses Count</div>
+      <div id="statExpenseCount" class="text-2xl font-bold text-slate-200 mt-1">0</div>
+    </div>
+  </div>
+
+  <!-- Member Cards -->
+  <div id="membersGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <!-- Rendered dynamically -->
+  </div>
+
+  <!-- Action Bar -->
+  <div class="flex flex-wrap gap-3 mb-8">
+    <button onclick="openContribModal()" class="flex-1 min-w-[160px] bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-3 px-4 rounded-xl shadow-md text-center transition">
+      + Add Contribution
+    </button>
+    <button onclick="openExpenseModal()" class="flex-1 min-w-[160px] bg-rose-600 hover:bg-rose-500 text-white font-semibold py-3 px-4 rounded-xl shadow-md text-center transition">
+      - Add Expense
+    </button>
+  </div>
+
+  <!-- Monthly Ledger -->
+  <div class="mb-12">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <h2 class="text-lg font-bold text-white flex items-center gap-2">📅 Monthly Ledger</h2>
+      <div class="flex items-center gap-2">
+        <button onclick="stepMonth(1)" title="Older month" class="bg-slate-800 border border-slate-700 hover:bg-slate-700 text-slate-300 w-8 h-8 rounded-lg text-sm">‹</button>
+        <select id="monthSelect" onchange="changeMonth(this.value)" class="bg-slate-800 border border-slate-700 text-slate-100 rounded-lg px-3 py-1.5 text-sm font-semibold min-w-[170px] focus:outline-none focus:border-indigo-500"></select>
+        <button onclick="stepMonth(-1)" title="Newer month" class="bg-slate-800 border border-slate-700 hover:bg-slate-700 text-slate-300 w-8 h-8 rounded-lg text-sm">›</button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <!-- Contributions box -->
+      <div class="bg-slate-800/90 rounded-xl border border-slate-700/80 shadow-md overflow-hidden">
+        <div class="p-4 border-b border-slate-700/80 bg-slate-800 flex justify-between items-center">
+          <h3 class="font-bold text-emerald-400 text-sm uppercase tracking-wide">Contributions</h3>
+          <span id="monthContribTotal" class="text-sm font-bold text-emerald-400">$0.00</span>
+        </div>
+        <div id="monthContribList" class="divide-y divide-slate-700/50 max-h-[440px] overflow-y-auto"></div>
+      </div>
+
+      <!-- Expenses box -->
+      <div class="bg-slate-800/90 rounded-xl border border-slate-700/80 shadow-md overflow-hidden">
+        <div class="p-4 border-b border-slate-700/80 bg-slate-800 flex justify-between items-center">
+          <h3 class="font-bold text-rose-400 text-sm uppercase tracking-wide">Expenses</h3>
+          <span id="monthExpenseTotal" class="text-sm font-bold text-rose-400">$0.00</span>
+        </div>
+        <div id="monthExpenseList" class="divide-y divide-slate-700/50 max-h-[440px] overflow-y-auto"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALS -->
+  <div id="modalOverlay" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4">
+    
+    <!-- Add/Edit Contribution Modal -->
+    <div id="contribModal" class="bg-slate-800 border border-slate-700 text-slate-100 rounded-2xl max-w-md w-full p-6 shadow-2xl hidden">
+      <h3 id="contribModalTitle" class="text-xl font-bold text-white mb-4">Add Contribution</h3>
+      <form onsubmit="handleContribSubmit(event)" class="space-y-4">
+        <input type="hidden" id="contribId">
+        <div>
+          <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Member</label>
+          <select id="contribMember" class="w-full bg-slate-900 border border-slate-700 text-slate-100 rounded-lg p-2.5 font-medium focus:border-indigo-500 outline-none" required></select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Amount</label>
+          <input type="number" step="0.01" min="0.01" id="contribAmount" class="w-full bg-slate-900 border border-slate-700 text-slate-100 rounded-lg p-2.5 focus:border-indigo-500 outline-none" placeholder="100.00" required>
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Date</label>
+          <input type="date" id="contribDate" class="w-full bg-slate-900 border border-slate-700 text-slate-100 rounded-lg p-2.5 focus:border-indigo-500 outline-none" required>
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Note (Optional)</label>
+          <input type="text" id="contribNote" class="w-full bg-slate-900 border border-slate-700 text-slate-100 rounded-lg p-2.5 focus:border-indigo-500 outline-none" placeholder="Deposit note">
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModals()" class="px-4 py-2 border border-slate-700 rounded-lg text-sm text-slate-300 hover:bg-slate-700">Cancel</button>
+          <button type="submit" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-lg text-sm">Save</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Add/Edit Expense Modal -->
+    <div id="expenseModal" class="bg-slate-800 border border-slate-700 text-slate-100 rounded-2xl max-w-md w-full p-6 shadow-2xl hidden">
+      <h3 id="expenseModalTitle" class="text-xl font-bold text-white mb-4">Add Expense (4-Way Equal Split)</h3>
+      <form onsubmit="handleExpenseSubmit(event)" class="space-y-4">
+        <input type="hidden" id="expenseId">
+        <div>
+          <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Total Expense Amount</label>
+          <input type="number" step="0.01" min="0.01" id="expenseAmount" class="w-full bg-slate-900 border border-slate-700 text-slate-100 rounded-lg p-2.5 font-bold focus:border-indigo-500 outline-none" placeholder="360.00" required>
+          <p class="text-xs text-slate-400 mt-1">Deducts exactly 1/4th from each member's balance.</p>
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Category</label>
+          <select id="expenseCategory" class="w-full bg-slate-900 border border-slate-700 text-slate-100 rounded-lg p-2.5 font-medium focus:border-indigo-500 outline-none">
+            <option value="Groceries">Groceries</option>
+            <option value="Utilities">Utilities</option>
+            <option value="Kitchenware">Kitchenware</option>
+            <option value="Snacks">Snacks & Beverages</option>
+            <option value="Cleaning">Cleaning Supplies</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Description</label>
+          <input type="text" id="expenseDesc" class="w-full bg-slate-900 border border-slate-700 text-slate-100 rounded-lg p-2.5 focus:border-indigo-500 outline-none" placeholder="e.g. Weekly grocery shopping" required>
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Date</label>
+          <input type="date" id="expenseDate" class="w-full bg-slate-900 border border-slate-700 text-slate-100 rounded-lg p-2.5 focus:border-indigo-500 outline-none" required>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModals()" class="px-4 py-2 border border-slate-700 rounded-lg text-sm text-slate-300 hover:bg-slate-700">Cancel</button>
+          <button type="submit" class="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white font-semibold rounded-lg text-sm">Save Expense</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Rename Members Modal -->
+    <div id="renameModal" class="bg-slate-800 border border-slate-700 text-slate-100 rounded-2xl max-w-md w-full p-6 shadow-2xl hidden">
+      <h3 class="text-xl font-bold text-white mb-4">Rename Members</h3>
+      <form onsubmit="handleRenameSubmit(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-400">Member A</label>
+          <input type="text" id="nameM1" class="w-full bg-slate-900 border border-slate-700 text-slate-100 rounded-lg p-2 focus:border-indigo-500 outline-none" required>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-400">Member B</label>
+          <input type="text" id="nameM2" class="w-full bg-slate-900 border border-slate-700 text-slate-100 rounded-lg p-2 focus:border-indigo-500 outline-none" required>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-400">Member C</label>
+          <input type="text" id="nameM3" class="w-full bg-slate-900 border border-slate-700 text-slate-100 rounded-lg p-2 focus:border-indigo-500 outline-none" required>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-400">Member D</label>
+          <input type="text" id="nameM4" class="w-full bg-slate-900 border border-slate-700 text-slate-100 rounded-lg p-2 focus:border-indigo-500 outline-none" required>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModals()" class="px-4 py-2 border border-slate-700 rounded-lg text-sm text-slate-300 hover:bg-slate-700">Cancel</button>
+          <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold rounded-lg text-sm">Update Names</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Settlement Calculator Modal -->
+    <div id="settlementModal" class="bg-slate-800 border border-slate-700 text-slate-100 rounded-2xl max-w-lg w-full p-6 shadow-2xl hidden">
+      <h3 class="text-xl font-bold text-white mb-2">⚡ Minimal Settlement Plan</h3>
+      <p class="text-xs text-slate-400 mb-4">Shows minimal payments needed to balance everyone's accounts back to zero.</p>
+      
+      <div id="settlementResults" class="space-y-3 mb-6">
+        <!-- Rendered dynamically -->
+      </div>
+
+      <div class="flex justify-end">
+        <button type="button" onclick="closeModals()" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white font-semibold rounded-lg text-sm">Close</button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- APPLICATION LOGIC -->
+  <script src="app.js"></script>
+</body>
+</html>
